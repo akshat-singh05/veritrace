@@ -143,3 +143,31 @@ Dated record of design decisions: the problem each solves, alternatives consider
 **Decision.** Tail truncation (deleting the last records) is not detected by the chain alone. A test pins this behaviour so it cannot be silently claimed as solved.
 **Problem.** A hash chain only links backwards. A shorter valid chain is indistinguishable from a chain that stopped there.
 **Mitigation.** Receipt matching (Phase 6, for executed actions) and Merkle roots anchored outside the store (Phase 7).
+
+## D-025 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The gateway maps real tool arguments onto the monitor's string/integer alphabet deterministically: booleans to `"true"`/`"false"`, null to `"null"`, floats and small lists/objects to their RFC 8785 text, large ones to `"sha256:<digest>"`, oversized integers to decimal strings. NaN, infinities, unknown types and more than 64 arguments are refused (call blocked).
+**Problem.** D-014 limits event values to strings and integers so hashes reproduce across languages, but agent frameworks pass richer values.
+**Alternatives.** Reject every non-string/int argument (breaks ordinary tools); put raw JSON in the event (loses canonical, comparable values and the bounded-state guarantee).
+**Consequence.** The mapping is many-to-one; it cannot turn a dangerous call into a safe one because policy and record use the same mapped value. Phase 4 should additionally bind the token to a digest of the raw arguments.
+
+## D-026 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Order of events at the gateway is: decide, sign and durably store the record, and only then (if ALLOW) forward the call. `Interceptor.decide` never raises and returns `allowed=True` only for a stored ALLOW. An enforcement failure writes no record, blocks the call, is logged and counted. Block messages to the agent never contain internal error text.
+**Problem.** The patent's technical effect is that no effect happens without a prior verifiable decision. If forwarding could precede recording, a crash between the two would leave an unrecorded action.
+**Alternatives.** Forward first and record afterwards (fails open on a crash); record a "failure" record when enforcement breaks (an enforcer that cannot sign or store cannot produce evidence anyway).
+
+## D-027 · 2026-12-21 · Assistant-proposed, awaiting user review · Open question for the user
+**Decision.** `mcp` (MIT) is added as the `proxy` extra and as a dev dependency; its transitive dependencies were checked and are MIT, BSD, Apache-2.0 or PSF (`pywin32` and `typing-extensions` are PSF-licensed, which is permissive). `langchain-core` (MIT) is **not** added as a dependency: it pulls in `certifi` and `meteorjson`, both MPL-2.0 (weak copyleft, not on the permitted list). The LangChain hook imports it lazily and its test runs only where it is installed.
+**Problem.** Rule 6 says to flag anything non-permissive before adding it. The user asked for a hook for LangChain or the OpenAI Agents SDK, and a hook needs the real framework to be tested honestly.
+**Alternatives.** Add `langchain-core` as a dev dependency (MPL-2.0 is file-level copyleft, dev-only and never shipped, the same position as `hypothesis` in D-005; would make CI run the test); implement the hook for the OpenAI Agents SDK instead (not checked); ship only the framework-neutral `guard_callable`.
+**Needs the user.** Say whether `langchain-core` may become a dev dependency (CI then tests the hook), as was accepted for `hypothesis`.
+
+## D-028 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** One proxy process serves one agent identity, fixed at launch with `--agent`. The upstream tool server is started with a safe default environment plus only the variables named by `--env`.
+**Problem.** MCP does not authenticate the agent to the proxy, so the record's `agent_cert_id` is as trustworthy as the launch configuration. Passing the proxy's whole environment to tools would leak key paths and API keys to them.
+**Alternatives.** Let the agent claim its identity per call (forgeable); inherit the whole environment (leaks).
+**Consequence.** Multi-agent and delegation (a dependent claim) need per-agent proxies or authenticated sessions; noted for Phase 4 and later.
+
+## D-029 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The recorder converts *any* exception during decide, sign or append into `RecorderError` (previously only a listed set of error types), leaving its in-memory state unchanged.
+**Problem.** A bug or an unexpected error type in the monitor would otherwise escape as a different exception; fail-closed behaviour should not depend on the type of the failure.
+**Alternatives.** Catch only expected errors (an unexpected one would still be caught by the interceptor, but the recorder's contract would be weaker).

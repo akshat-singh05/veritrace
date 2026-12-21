@@ -16,7 +16,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# The MCP proxy and its demo tool server (Phase 3). Not needed by the auditor or the library core.
+# mcp is MIT; its transitive dependencies were checked: all MIT, BSD, Apache-2.0 or PSF.
+proxy = [
+    "mcp>=2.4",           # MIT
+]
 dev = [
+    "mcp>=2.4",           # MIT: MCP proxy tests (see the `proxy` extra)
     "pytest>=8",          # MIT
     "pytest-cov>=5",      # MIT
     "hypothesis>=6.100",  # MPL-2.0 (weak copyleft, dev/test only, never shipped): see invention-log D-005

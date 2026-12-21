@@ -42,6 +42,12 @@ flowchart LR
 The recorder and the verifier share only the schema, the signing check and the pure transition
 function; the verifier never imports the recorder.
 
+### Phase 3: interceptor and MCP proxy (enforcement point of elements 1 and 2)
+
+`gateway/` decides every tool call before any effect: monitor step, signed record, durable
+append, and only then (on ALLOW) the call to the real tool. Any failure blocks the call. Details,
+failure table and limits: [gateway.md](gateway.md). Demo: `python eval/phase3_demo.py`.
+
 ## Planned (see CLAUDE.md for phases)
 
 Records and PKI (Phase 2), gateway and MCP proxy (3), tokens and tool adapter (4), escalation (5),

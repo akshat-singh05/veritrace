@@ -74,6 +74,18 @@ def identity_paths(keys_dir: Path, identity: Identity) -> tuple[Path, Path]:
     return folder / f"{stem}.key.pem", folder / f"{stem}.cert.pem"
 
 
+def load_named_identity(
+    keys_dir: Path, role: str, name: str, password: bytes | None = None
+) -> Identity:
+    """Load ``role``/``name`` from the standard layout written by ``save_identity``."""
+    folder = keys_dir / "identities"
+    stem = f"{role}-{name}"
+    identity = load_identity(folder / f"{stem}.key.pem", folder / f"{stem}.cert.pem", password)
+    if identity.role != role or identity.name != name:
+        raise PkiError(f"{stem}: certificate says {identity.role}/{identity.name}")
+    return identity
+
+
 def save_identity(keys_dir: Path, identity: Identity, password: bytes | None = None) -> None:
     """Persist an identity (key and certificate) in the standard layout."""
     key_path, cert_path = identity_paths(keys_dir, identity)

@@ -21,7 +21,7 @@ from veritrace.pki.identity import ROLE_ENFORCER, Identity
 from veritrace.policy import Decision, Event, Monitor, MonitorState, Policy
 from veritrace.record.schema import GENESIS_HASH, Record
 from veritrace.record.signing import sign_record, signature_is_valid
-from veritrace.record.store import RecordStore, StoreError
+from veritrace.record.store import RecordStore
 
 
 class RecorderError(RuntimeError):
@@ -122,7 +122,7 @@ class Recorder:
                 }
                 record = sign_record(unsigned, self._enforcer)
                 record_hash = self._store.append(record, event)
-            except (StoreError, ValueError, TypeError, OSError) as exc:
+            except Exception as exc:  # fail closed: *any* failure means no record and no action
                 raise RecorderError(f"could not record decision: {exc}") from exc
             self._seq = record.seq + 1
             self._prev_hash = record_hash

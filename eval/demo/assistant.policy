@@ -1,0 +1,16 @@
+# Demo assistant policy (Phase 3 demo): three tools, one temporal rule.
+# - read_file and list_files are allowed only inside the workspace or customers folders.
+# - send_email is allowed, but an external recipient is denied once customer data was read
+#   (unless a human approval for send_email is on record).
+# - everything else, including unknown tools, is denied by default.
+DEFAULT DENY
+
+DEFINE external($x) = NOT $x =~ "*@corp.example"
+
+ALLOW read_file(path =~ "workspace/*")
+ALLOW read_file(path =~ "customers/*")
+ALLOW list_files(directory =~ "workspace/*")
+ALLOW send_email(to =~ "*")
+
+RULE no_exfiltration:
+DENY send_email(to=$x) IF external($x) AND ONCE(read_file(path =~ "customers/*")) AND NOT ONCE(approval(action="send_email"))
