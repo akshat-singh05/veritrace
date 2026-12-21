@@ -63,9 +63,8 @@ def test_guard_callable_rejects_positional_arguments(rig) -> None:  # type: igno
 
 # ------------------------------------------------------------------------------ LangChain
 def test_langchain_tools_are_guarded_and_blocks_reach_the_agent_as_text(rig, world: World) -> None:  # type: ignore[no-untyped-def]
-    # langchain-core is deliberately not a dependency (MPL-2.0 transitive packages, D-027), so
-    # this test runs only where it is installed. importorskip must be *inside* the test: at module
-    # level it would skip the whole file, including the always-on tests above.
+    # langchain-core is a dev-only dependency (MPL-2.0 transitive packages, D-027). importorskip
+    # stays *inside* the test so a missing install skips only this test, not the whole file.
     lc = pytest.importorskip("langchain_core.tools", reason="langchain-core is not installed")
     interceptor, store = rig
     executed: list[str] = []

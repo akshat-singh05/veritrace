@@ -114,6 +114,7 @@ is not passed on. The proxy refuses to start if keys, policy or store are unusab
   measured in Phase 8; if it matters the recorder can move to a worker thread.
 * **If the store commits but reports an error**, the recorder's in-memory state is behind the
   file; every later call then fails closed until the proxy restarts and re-reads the tip.
-* **LangChain hook**: tested here against `langchain-core` 1.9.6, but `langchain-core` is not a
-  project dependency (D-027), so continuous integration skips that one test. The framework-neutral
-  `guard_callable` is tested everywhere.
+* **LangChain hook**: `langchain-core` is a dev/test-only dependency (D-027, user-approved), so the
+  hook test runs in continuous integration; it is not needed to run the proxy or the library. The
+  hook is tested against LangChain's `StructuredTool` only, not against a full LangChain agent
+  run with a live model.

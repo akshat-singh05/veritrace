@@ -155,7 +155,7 @@ Dated record of design decisions: the problem each solves, alternatives consider
 **Problem.** The patent's technical effect is that no effect happens without a prior verifiable decision. If forwarding could precede recording, a crash between the two would leave an unrecorded action.
 **Alternatives.** Forward first and record afterwards (fails open on a crash); record a "failure" record when enforcement breaks (an enforcer that cannot sign or store cannot produce evidence anyway).
 
-## D-027 · 2026-12-21 · Assistant-proposed, awaiting user review · Open question for the user
+## D-027 · 2026-12-21 · Assistant-proposed, awaiting user review · Resolved by the user: langchain-core allowed as a dev dependency
 **Decision.** `mcp` (MIT) is added as the `proxy` extra and as a dev dependency; its transitive dependencies were checked and are MIT, BSD, Apache-2.0 or PSF (`pywin32` and `typing-extensions` are PSF-licensed, which is permissive). `langchain-core` (MIT) is **not** added as a dependency: it pulls in `certifi` and `meteorjson`, both MPL-2.0 (weak copyleft, not on the permitted list). The LangChain hook imports it lazily and its test runs only where it is installed.
 **Problem.** Rule 6 says to flag anything non-permissive before adding it. The user asked for a hook for LangChain or the OpenAI Agents SDK, and a hook needs the real framework to be tested honestly.
 **Alternatives.** Add `langchain-core` as a dev dependency (MPL-2.0 is file-level copyleft, dev-only and never shipped, the same position as `hypothesis` in D-005; would make CI run the test); implement the hook for the OpenAI Agents SDK instead (not checked); ship only the framework-neutral `guard_callable`.
@@ -171,3 +171,5 @@ Dated record of design decisions: the problem each solves, alternatives consider
 **Decision.** The recorder converts *any* exception during decide, sign or append into `RecorderError` (previously only a listed set of error types), leaving its in-memory state unchanged.
 **Problem.** A bug or an unexpected error type in the monitor would otherwise escape as a different exception; fail-closed behaviour should not depend on the type of the failure.
 **Alternatives.** Catch only expected errors (an unexpected one would still be caught by the interceptor, but the recorder's contract would be weaker).
+
+**Resolution (user, 2026-12-21).** The user approved adding `langchain-core` as a **dev/test-only** dependency, on the same footing as `hypothesis` (D-005): MPL-2.0 transitive packages (`certifi`, `meteorjson`), never shipped, never a runtime dependency. CI now runs the LangChain hook test. It stays out of the runtime dependencies and the `proxy` extra.

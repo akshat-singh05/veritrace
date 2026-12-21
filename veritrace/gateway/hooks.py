@@ -8,9 +8,9 @@ functions directly instead of MCP servers.
   ``ToolException`` and the tool is built with ``handle_tool_error=True``, so the agent receives
   the block message as the tool's output and can react to it, instead of crashing the run.
 
-``langchain-core`` is imported only inside ``guard_langchain_tools`` and is NOT a dependency of
-this project (it brings MPL-2.0 transitive packages; see invention-log D-027). Install it
-yourself to use that hook.
+``langchain-core`` is imported only inside ``guard_langchain_tools`` and is not a runtime
+dependency of this project (it is a dev/test dependency only, because it brings MPL-2.0
+transitive packages; see invention-log D-027). Install it yourself to use that hook.
 """
 
 from __future__ import annotations

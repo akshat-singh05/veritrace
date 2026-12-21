@@ -23,6 +23,7 @@ proxy = [
 ]
 dev = [
     "mcp>=2.4",           # MIT: MCP proxy tests (see the `proxy` extra)
+    "langchain-core>=1.0",  # MIT, dev/test only: tests the LangChain hook. Transitive MPL-2.0 (certifi, meteorjson): D-027
     "pytest>=8",          # MIT
     "pytest-cov>=5",      # MIT
     "hypothesis>=6.100",  # MPL-2.0 (weak copyleft, dev/test only, never shipped): see invention-log D-005
