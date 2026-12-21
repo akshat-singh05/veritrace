@@ -101,3 +101,45 @@ Dated record of design decisions: the problem each solves, alternatives consider
 
 ## D-016 · 2026-12-21 · Assistant default, awaiting user review · Provisional
 **Decision.** The three open questions in `docs/threat-model.md` Section 8 were not answered before Phase 1, so these defaults apply until you say otherwise: (1) tool adapters are assumed honest for receipt matching, with a dishonest-adapter case documented as a limit; (2) replay and reorder attacks are tested at protocol level only, with no TLS in the prototype; (3) tail truncation and key compromise stay documented limits (tail truncation is addressed by anchoring in Phase 7).
+
+## D-017 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The enforcer signs `b"veritrace/record/v1\n" || JCS(record without signature)` with Ed25519. `record_hash` is SHA-256 of the JCS bytes of the *signed* record, so the next record's `prev_record_hash` also commits to the signature.
+**Problem.** A signature must not be reusable as a signature over some other message type (domain separation), and the chain must bind to the exact signed artefact so that a re-signed record is a different chain link.
+**Alternatives.** Sign the bare canonical bytes (no domain separation); hash only the unsigned fields for the chain (a re-signed record would keep its link); a separate envelope format (extra fields to define and verify).
+
+## D-018 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Every record embeds the monitor state it started from (`serialized_prev_state`) as a JSON object, and the verifier checks it hashes to `prev_state_digest` and equals the predecessor's `next_state_digest`. The event body is stored beside the record (not inside it) and bound by `event_digest`.
+**Problem.** Element 5 needs any single decision to be re-checked without replaying the history: the verifier needs the input state, the event and the policy only. The event body is kept out of the signed record so its size does not enter the chain.
+**Alternatives.** Store only digests (the auditor must replay from genesis: O(n)); put the event body inside the record (larger signed object, no benefit to integrity since the digest binds it).
+**Consequence.** Records grow by the size of the bounded state (documented bound in `docs/policy-language.md`). This is the cost of O(1) verification and is measured in Phase 8.
+
+## D-019 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The verifier re-runs the policy's transition function on (stored previous state, event) and rejects the record if the verdict or `next_state_digest` differs from what the enforcer signed (`replay` finding).
+**Problem.** A signed record only proves who signed it. A buggy or malicious enforcer could sign a wrong verdict with a genuine key; the signature check alone would pass it.
+**Alternatives.** Signature and hash-chain checks only (what most signed-log designs do); trust-but-spot-check by a second monitor at runtime (extra runtime cost).
+**Consequence.** This is the technical difference between "a signed log" and "a verifiable decision", and is tested by `test_genuinely_signed_but_wrong_verdict_is_caught_by_replay`.
+
+## D-020 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** One policy per chain (`policy_hash` must be the same throughout and equal the auditor's policy). A policy change starts a new chain.
+**Problem.** Mixing policies in one chain would make `prev_state` meaningless (state layouts differ) and weaken the O(1) check.
+**Alternatives.** Signed policy-migration records (future work, noted as a possible dependent claim).
+
+## D-021 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** PKI: a local Ed25519 root CA issues Ed25519 X.509 leaf certificates; the role (enforcer, agent, tool, approver) is stored in the subject OU; `cert_id` is SHA-256 of the DER. The verifier trusts only the CA certificate and checks role and validity window at the record's timestamp. No revocation, no intermediate CAs.
+**Problem.** The record needs identities that an independent party can check against one trust anchor, and a role check so an agent certificate can never act as an enforcer or approver.
+**Alternatives.** Bare public keys in a registry (no roles or validity); full CA hierarchy with revocation (out of scope for a prototype; listed as a limit).
+
+## D-022 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The record store is append-only SQLite (WAL, `synchronous=FULL`) with `BEGIN IMMEDIATE` appends that must extend the current tip, plus UPDATE/DELETE triggers. The triggers are a safety net only; the security claim rests on the verifier detecting every change.
+**Problem.** Concurrent writers must not fork the chain; but an operator with file access can always edit the file.
+**Alternatives.** Rely on the triggers (would be a false guarantee); a server database (adds deployment weight).
+
+## D-023 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The verifier lives in `auditor/` and the recorder in `record/recorder.py`. The auditor may import the record schema, signing check, store reader, PKI trust store and the pure policy transition function, but not the recorder; `tests/test_boundaries.py` enforces this by AST inspection.
+**Problem.** If verification reused the writer's code path, one bug could be present in both and go unnoticed.
+**Alternatives.** A single module for write and verify (smaller, but not independent).
+
+## D-024 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted (documented gap)
+**Decision.** Tail truncation (deleting the last records) is not detected by the chain alone. A test pins this behaviour so it cannot be silently claimed as solved.
+**Problem.** A hash chain only links backwards. A shorter valid chain is indistinguishable from a chain that stopped there.
+**Mitigation.** Receipt matching (Phase 6, for executed actions) and Merkle roots anchored outside the store (Phase 7).

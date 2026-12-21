@@ -4,7 +4,8 @@ You are the lead engineer on a semester capstone project (5 credits, VIT, B.Tech
 
 ## Current status (update at the end of every phase)
 
-- Phase 0 done (threat model awaits the user's review; defaults for its open questions in invention-log D-016). Phase 1 (policy DSL + monitor) built 2026-12-21; awaiting the user's review and "go" for Phase 2. Always wait for the user's "go" after each phase.
+- Phase 0 done (threat model awaits the user's review; defaults for its open questions in invention-log D-016). Phase 1 (policy DSL + monitor) built and pushed. Phase 2 (PKI, state-committed records, store, recorder, verifier) built 2026-12-21; awaiting the user's review and "go" for Phase 3. Always wait for the user's "go" after each phase.
+- Phase 2 docs: `docs/record-format.md`. Demo: `python eval/phase2_demo.py`. Demo keys: `python -m invoke keys`.
 - Phase 1 docs: `docs/policy-language.md`. Demo: `python -m veritrace.policy replay <policy> <trace.jsonl>`.
 - Decisions: agent LLM = Anthropic Claude (key from an environment variable only); anchoring = local append-only log only, no public testnet until after the provisional is filed; solo project; ~12-week window from 2026-12-21; Windows 11 + PowerShell, Python 3.12 (CI also runs 3.11 and Linux).
 - Invention log: `docs/invention-log.md`. Threat model: `docs/threat-model.md`.

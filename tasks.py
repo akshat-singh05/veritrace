@@ -31,6 +31,12 @@ def test(c: Context) -> None:
     c.run("python -m pytest -q --cov --cov-report=term-missing", pty=False)
 
 
+@task
+def keys(c, force=False):
+    """Generate DEMO keys under ./keys (git-ignored). Use --force to replace existing ones."""
+    c.run("python -m veritrace.pki init-demo" + (" --force" if force else ""), pty=False)
+
+
 @task(pre=[lint, typecheck, test])
 def check(c: Context) -> None:
     """Everything CI runs, in the same order (minus the format check)."""

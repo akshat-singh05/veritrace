@@ -22,6 +22,26 @@ flowchart TD
 
 Details, bounds and the testing argument: [policy-language.md](policy-language.md).
 
+### Phase 2: state-committed record, PKI, verifier (elements 2 and 5)
+
+`pki/` issues and checks identities; `record/` defines, signs and stores the chain; `auditor/verifier.py`
+re-checks records independently. Full format and the table of checks: [record-format.md](record-format.md).
+Demo: `python eval/phase2_demo.py`.
+
+```mermaid
+flowchart LR
+    EV[event + agent cert id] --> MON[Monitor.step<br/>prev_state, event]
+    MON --> REC[Recorder<br/>sign with enforcer key]
+    REC --> DB[(append-only SQLite)]
+    DB --> VER[Verifier<br/>chain, signature, replay]
+    CA[CA certificate] --> VER
+    POL[policy] --> MON
+    POL --> VER
+```
+
+The recorder and the verifier share only the schema, the signing check and the pure transition
+function; the verifier never imports the recorder.
+
 ## Planned (see CLAUDE.md for phases)
 
 Records and PKI (Phase 2), gateway and MCP proxy (3), tokens and tool adapter (4), escalation (5),
