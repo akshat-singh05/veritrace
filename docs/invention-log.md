@@ -54,3 +54,50 @@ Dated record of design decisions: the problem each solves, alternatives consider
 **Decision.** Phase 0 CI runs on {ubuntu, windows} × {Python 3.11, 3.12}: ruff lint, ruff format check, mypy strict, pytest with coverage. The "empty" suite contains only smoke and boundary tests (imports, docstrings, auditor import rule), not behaviour tests.
 **Problem.** Acceptance asks for green CI on an empty suite; pytest exits non-zero on zero tests.
 **Consequence.** The 85% coverage threshold (on `policy/`, `record/`, `adapter/`, `auditor/`) will be switched on as each package gets real code, not now.
+
+---
+
+## Phase 1 entries (2026-12-21)
+
+## D-009 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Parameterised temporal state is stored per temporal operator as a **finite or cofinite set** of parameter values (`policy/rel.py`). Each outermost temporal formula may mention at most one rule variable (bound by the rule's trigger). Parameter-free operators use the same type, where the set is ALL or NONE.
+**Problem.** Policies such as "a payee must have been approved before money goes to it" need per-value memory, but the state must stay small, canonical and exactly serializable so that a record can carry it (element 2) and an auditor can reload it (element 5).
+**Alternatives.** (a) Full relational monitoring over many variables (as in general first-order temporal monitors): expressive but the state can grow without bound and needs joins. (b) Bloom filters or hashing of values: constant size but approximate, so a DENY rule could be silently missed. (c) No parameters: cannot express per-recipient or per-payee approvals.
+**Consequence.** Exact semantics (checked against a naive evaluator by property tests), closed under AND/OR/NOT, bounded by `LIMIT`. Cost: policies relating two parameters across time are not expressible (documented limit).
+
+## D-010 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** "Attempt semantics": every event advances monitor state regardless of its verdict.
+**Problem.** The next state must be computed and committed in the record at decision time, before the tool runs, and a tool may still fail afterwards.
+**Alternatives.** Advance state only for events that actually executed (would need the receipt to feed back into the monitor; breaks the one-record-one-state-transition structure and lets a denied probe leave no trace).
+**Consequence.** A denied read still counts as a read attempt for later `ONCE(read_file(...))` rules: conservative for safety policies.
+
+## D-011 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** At the state bound (`LIMIT` values per set, 256 characters per stored value) the monitor **fails closed**: verdict DENY, reason `state_bound`, state unchanged.
+**Problem.** State must be bounded, but any silent loss of information can turn a missed DENY into an unsafe ALLOW.
+**Alternatives.** (a) Evict oldest values (LRU): unsound for `ONCE` under a DENY rule. (b) Saturate to "true for every value": unsound under negation, and the polarity depends on where the operator sits. (c) Grow without bound: breaks the bounded-state claim.
+**Consequence.** Deterministic and auditable; the cost is availability (an agent that exhausts a set is blocked on events that would add values). `Policy.max_state_bytes()` gives a checked upper bound on serialized state.
+
+## D-012 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** `approval` is a reserved event kind. A tool call cannot be named `approval`; approval events always receive verdict ALLOW (they advance state, they are not actions); a rule cannot use `approval` as its trigger. Rules read approvals through `ONCE(approval(...))` and the like.
+**Problem.** Element 4 needs an approval to be an input event to the monitor, and an agent must not be able to forge one by calling a tool of that name.
+**Alternatives.** Treat approvals as ordinary tool calls (forgeable); a separate approval table outside the monitor (then the record could not show which approval unlocked which action).
+**Consequence.** Phase 5 only has to authenticate the approver's signature before creating the event; the monitor semantics are already fixed and tested.
+
+## D-013 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** `policy_hash` is the SHA-256 of the JCS encoding of the **compiled** policy (rules in order, verdicts, default, limit, state layout), not of the source text. Comments, whitespace, macro names and set-member order do not change it; any semantic change does.
+**Problem.** The record commits to the policy it was decided under; hashing source text would let two equivalent policies look different, and would leave macro expansion out of what is committed.
+**Alternatives.** Hash the source file (simple, but sensitive to formatting and hides what macros expanded to).
+
+## D-014 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Event argument values are strings and integers only (integers within +/- 2^53-1). No floats, booleans, lists or nested objects. Comparisons are type-strict.
+**Problem.** Hashes and signatures must reproduce byte-for-byte across languages; `True == 1` and float formatting both break that.
+**Alternatives.** Allow floats and booleans (JCS can encode floats, but implementations differ at the edges); allow nested JSON (complicates matching and state bounds).
+**Consequence.** Money is passed as integer minor units; the gateway (Phase 3) flattens or digests richer arguments.
+
+## D-015 · 2026-12-21 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Verification of the monitor uses an independent **reference evaluator** in the tests that re-reads the whole trace at every step and applies the textbook definition of each operator. Hypothesis generates random policies and traces and requires identical decisions from both.
+**Problem.** Incremental monitors are easy to get subtly wrong; the patent's technical effect depends on the state really being a sufficient summary of the history.
+**Consequence.** The "next state is a sufficient statistic" claim has a direct, re-runnable test (`tests/test_policy_properties.py`).
+
+## D-016 · 2026-12-21 · Assistant default, awaiting user review · Provisional
+**Decision.** The three open questions in `docs/threat-model.md` Section 8 were not answered before Phase 1, so these defaults apply until you say otherwise: (1) tool adapters are assumed honest for receipt matching, with a dishonest-adapter case documented as a limit; (2) replay and reorder attacks are tested at protocol level only, with no TLS in the prototype; (3) tail truncation and key compromise stay documented limits (tail truncation is addressed by anchoring in Phase 7).

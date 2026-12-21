@@ -1,0 +1,11 @@
+# Email 1: the motivating example. No external email after reading customer data,
+# unless a human approved sending email. A stateless filter cannot express "after".
+DEFAULT DENY
+
+DEFINE external($x) = NOT $x =~ "*@corp.example"
+
+ALLOW read_file()
+ALLOW send_email()
+
+RULE no_exfiltration:
+DENY send_email(to=$x) IF external($x) AND ONCE(read_file(path =~ "customers/*")) AND NOT ONCE(approval(action="send_email"))

@@ -1,0 +1,11 @@
+# Email 2: every external recipient needs its own human approval before the first email.
+# The approval names the recipient, so approving alice@x.test never unlocks bob@y.test.
+DEFAULT DENY
+LIMIT 128
+
+DEFINE external($x) = NOT $x =~ "*@corp.example"
+
+ALLOW send_email(to=$x)
+
+RULE external_needs_approval:
+ESCALATE send_email(to=$x) IF external($x) AND NOT ONCE(approval(action="send_email", to=$x))

@@ -20,7 +20,7 @@ dev = [
     "pytest>=8",          # MIT
     "pytest-cov>=5",      # MIT
     "hypothesis>=6.100",  # MPL-2.0 (weak copyleft, dev/test only, never shipped): see invention-log D-005
-    "ruff>=0.6",          # MIT
+    "ruff>=0.17",         # MIT (pre-commit hook rev must match)
     "mypy>=1.11",         # MIT
     "pre-commit>=3.8",    # MIT
     "invoke>=2.2",        # BSD-2-Clause
@@ -37,12 +37,19 @@ addopts = "-ra --strict-markers"
 source = ["veritrace"]
 branch = true
 
+[tool.coverage.report]
+# Quality bar is 85% on policy/, record/, adapter/ and auditor/. Enforced here for the whole
+# package (empty packages count nothing); a per-package gate is added as each package fills in.
+fail_under = 85
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ANN"]
+# ANN401: ``Any`` is the honest type for JSON-compatible data handed to the canonicalizer.
+ignore = ["ANN401"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["ANN"]

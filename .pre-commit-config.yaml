@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.6.9
+    rev: v0.17.8  # keep equal to the ruff version in pyproject.toml / CI
     hooks:
       - id: ruff
         args: [--fix]

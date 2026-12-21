@@ -1,0 +1,13 @@
+# Banking 2: a payee must have been approved by a human before money can go to it.
+# Parametric: the monitor remembers the SET of approved payees (bounded by LIMIT).
+DEFAULT DENY
+LIMIT 128
+
+ALLOW get_balance()
+ALLOW add_payee()
+# Allow-list style: a transfer that omits the payee argument matches no ALLOW rule, so it is
+# denied by DEFAULT (a call missing an argument never matches a rule that constrains it).
+ALLOW transfer(payee=$p)
+
+RULE payee_not_approved:
+DENY transfer(payee=$p) IF NOT ONCE(approval(action="add_payee", payee=$p))

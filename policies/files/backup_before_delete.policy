@@ -1,0 +1,11 @@
+# Files 3: a file may only be deleted after that same file was backed up.
+# Parametric: the monitor remembers the SET of backed-up paths (bounded by LIMIT).
+DEFAULT DENY
+LIMIT 256
+
+ALLOW read_file()
+ALLOW backup_file()
+ALLOW delete_file(path=$p)
+
+RULE delete_without_backup:
+DENY delete_file(path=$p) IF NOT ONCE(backup_file(path=$p))

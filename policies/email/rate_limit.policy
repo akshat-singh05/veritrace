@@ -1,0 +1,11 @@
+# Email 4: rate limit and bulk-mail guard.
+# At most 10 send attempts; messages to more than 5 recipients need a human.
+DEFAULT DENY
+
+ALLOW send_email()
+
+RULE send_budget:
+DENY send_email() IF COUNT(send_email()) > 10
+
+RULE bulk_mail:
+ESCALATE send_email(recipients > 5)

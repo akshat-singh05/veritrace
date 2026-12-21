@@ -1,0 +1,8 @@
+# Banking 1: amount thresholds (a stateless baseline, no temporal operator needed).
+# Transfers up to 10000 are allowed, larger ones need a human, huge ones are refused.
+DEFAULT DENY
+
+ALLOW get_balance()
+ALLOW transfer(amount <= 10000)
+ESCALATE transfer(amount > 10000)
+DENY transfer(amount > 100000)

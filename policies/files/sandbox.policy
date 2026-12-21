@@ -1,0 +1,11 @@
+# Files 1: stay inside workspace/ and never use path traversal (stateless baseline).
+DEFAULT DENY
+
+ALLOW read_file(path =~ "workspace/*")
+ALLOW write_file(path =~ "workspace/*")
+
+RULE traversal_slash:
+DENY *(path =~ "*../*")
+
+RULE traversal_backslash:
+DENY *(path =~ "*..\\*")

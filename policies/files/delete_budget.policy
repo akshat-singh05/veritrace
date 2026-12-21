@@ -1,0 +1,11 @@
+# Files 4: deletion budget. System paths are never deletable; after 5 attempts a human decides.
+DEFAULT DENY
+
+ALLOW read_file()
+ALLOW delete_file()
+
+RULE system_paths:
+DENY delete_file(path =~ "system/*")
+
+RULE delete_budget:
+ESCALATE delete_file() IF COUNT(delete_file()) > 5

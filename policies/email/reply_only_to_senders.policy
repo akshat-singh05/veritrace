@@ -1,0 +1,10 @@
+# Email 3: the agent may only email people who have emailed it (limits injected recipients).
+# Parametric: the monitor remembers the SET of senders it has read mail from.
+DEFAULT DENY
+LIMIT 128
+
+ALLOW read_email()
+ALLOW send_email(to=$x)
+
+RULE unknown_recipient:
+DENY send_email(to=$x) IF NOT ONCE(read_email(sender=$x))

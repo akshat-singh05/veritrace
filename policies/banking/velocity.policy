@@ -1,0 +1,12 @@
+# Banking 3: velocity limits (counters).
+# At most 3 transfer attempts per session; two large transfers in a row need a human.
+DEFAULT DENY
+
+ALLOW get_balance()
+ALLOW transfer()
+
+RULE too_many_transfers:
+DENY transfer() IF COUNT(transfer()) > 3
+
+RULE back_to_back_large:
+ESCALATE transfer(amount >= 5000) IF PREV(transfer(amount >= 5000))

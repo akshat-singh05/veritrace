@@ -11,7 +11,15 @@ See [CLAUDE.md](CLAUDE.md) for the full brief and phase plan, and [docs/threat-m
 
 ## Status
 
-Phase 0 (setup). No functional code yet.
+Phase 1 done: policy language, compiler and deterministic temporal monitor with bounded, canonically
+serializable state (`veritrace/policy/`, 12 example policies in `policies/`, docs in
+[docs/policy-language.md](docs/policy-language.md)). Phase 2 (signed records and PKI) is next.
+
+Try it:
+
+```powershell
+python -m veritrace.policy check policies/email/no_exfiltration.policy
+```
 
 ## Develop
 
