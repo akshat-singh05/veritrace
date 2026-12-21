@@ -1,0 +1,55 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "veritrace"
+version = "0.0.1"
+description = "Verifiable runtime enforcement of temporal policies for autonomous AI agents (capstone prototype)."
+readme = "README.md"
+requires-python = ">=3.11"
+# Runtime dependencies are added phase by phase, each checked for a permissive licence.
+dependencies = [
+    "cryptography>=43",   # Apache-2.0 OR BSD-3-Clause: Ed25519, X.509, SHA-256
+    "pydantic>=2.7",      # MIT: record / token / receipt schemas
+    "rfc8785>=0.1.4",     # Apache-2.0: JSON Canonicalization Scheme (JCS)
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",          # MIT
+    "pytest-cov>=5",      # MIT
+    "hypothesis>=6.100",  # MPL-2.0 (weak copyleft, dev/test only, never shipped): see invention-log D-005
+    "ruff>=0.6",          # MIT
+    "mypy>=1.11",         # MIT
+    "pre-commit>=3.8",    # MIT
+    "invoke>=2.2",        # BSD-2-Clause
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["veritrace"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["veritrace"]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ANN"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN"]
+"tasks.py" = ["ANN"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["veritrace"]
+plugins = ["pydantic.mypy"]

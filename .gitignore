@@ -1,0 +1,42 @@
+# Secrets and key material: never commit
+keys/
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+
+# Runtime data (audit stores are generated, not source)
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated eval output is committed deliberately under eval/results/ (see docs/evaluation.md);
+# scratch output goes here:
+eval/scratch/
