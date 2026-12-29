@@ -11,11 +11,16 @@ repos:
       # check-added-large-files and trailing-whitespace were removed: this Windows machine's
       # Application Control policy blocks their launchers (WinError 4551). ruff-format already
       # strips trailing whitespace in Python files.
-      - id: check-merge-conflict
       - id: end-of-file-fixer
       - id: detect-private-key
   - repo: local
     hooks:
+      # Replaces check-merge-conflict, whose launcher the same policy blocks (WinError 4551).
+      - id: merge-conflict-markers
+        name: check for merge conflict markers
+        language: pygrep
+        entry: '^(<<<<<<< |>>>>>>> )'
+        types: [text]
       - id: pytest
         name: pytest
         entry: python -m pytest -q

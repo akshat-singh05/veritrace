@@ -100,7 +100,9 @@ class Recorder:
         """The ``seq`` the next record will get."""
         return self._seq
 
-    def record(self, event: Event, agent_cert_id: str) -> Recorded:
+    def record(
+        self, event: Event, agent_cert_id: str, *, attachment: bytes | None = None
+    ) -> Recorded:
         """Decide ``event`` and durably record the decision. Raises ``RecorderError`` on failure."""
         with self._lock:
             try:
@@ -121,7 +123,7 @@ class Recorder:
                     "agent_cert_id": agent_cert_id,
                 }
                 record = sign_record(unsigned, self._enforcer)
-                record_hash = self._store.append(record, event)
+                record_hash = self._store.append(record, event, attachment)
             except Exception as exc:  # fail closed: *any* failure means no record and no action
                 raise RecorderError(f"could not record decision: {exc}") from exc
             self._seq = record.seq + 1

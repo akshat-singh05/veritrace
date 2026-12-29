@@ -8,9 +8,11 @@ Shows invention element 2 (state-committed signed records) and the verifier from
 
 from __future__ import annotations
 
+import secrets
 import sqlite3
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +24,7 @@ from veritrace.pki.__main__ import init_demo  # noqa: E402
 from veritrace.pki.keys import load_certificate  # noqa: E402
 from veritrace.policy import Event, load_policy_file  # noqa: E402
 from veritrace.record import RecordStore  # noqa: E402
+from veritrace.record.approval import approval_event, sign_approval  # noqa: E402
 from veritrace.record.recorder import Recorder  # noqa: E402
 
 
@@ -41,17 +44,33 @@ def main() -> None:
         agent = cert_id(agent_id)
         print(f"policy_hash {policy.policy_hash[:16]}...  enforcer {enforcer.cert_id[:16]}...\n")
 
+        now = time.time_ns() // 1_000_000
+        approval = sign_approval(
+            {
+                "action": "send_email",
+                "args": {},
+                "request": None,
+                "call": None,
+                "approver_cert_id": approver.cert_id,
+                "issued_at": now,
+                "expires_at": now + 300_000,
+                "nonce": secrets.token_hex(16),
+            },
+            approver,
+        )
+        signed = approval_event(approval)
         script = [
             (Event.tool_call("send_email", {"to": "x@evil.test"}), agent),
             (Event.tool_call("read_file", {"path": "customers/a.csv"}), agent),
             (Event.tool_call("send_email", {"to": "x@evil.test"}), agent),
-            (Event.approval({"action": "send_email"}), approver.cert_id),
+            (signed, approver.cert_id),
             (Event.tool_call("send_email", {"to": "x@evil.test"}), agent),
         ]
         with RecordStore(db) as store:
             recorder = Recorder(store, policy, enforcer)
             for event, principal in script:
-                out = recorder.record(event, principal)
+                body = approval.canonical_bytes() if event is signed else None
+                out = recorder.record(event, principal, attachment=body)
                 print(
                     f"seq {out.record.seq}  {event.tool:<10} {out.record.verdict:<8} "
                     f"prev_state {out.record.prev_state_digest[:8]} -> "

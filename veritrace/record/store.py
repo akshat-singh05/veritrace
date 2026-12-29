@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS records (
     record      BLOB NOT NULL,
     event       BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS attachments (digest TEXT PRIMARY KEY, body BLOB NOT NULL);
+CREATE TRIGGER IF NOT EXISTS attachments_no_update BEFORE UPDATE ON attachments
+BEGIN SELECT RAISE(ABORT, 'attachments are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS attachments_no_delete BEFORE DELETE ON attachments
+BEGIN SELECT RAISE(ABORT, 'attachments are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS records_no_update BEFORE UPDATE ON records
 BEGIN SELECT RAISE(ABORT, 'records are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS records_no_delete BEFORE DELETE ON records
@@ -84,7 +89,7 @@ class RecordStore:
         self.close()
 
     # ------------------------------------------------------------------------- writing
-    def append(self, record: Record, event: Event) -> str:
+    def append(self, record: Record, event: Event, attachment: bytes | None = None) -> str:
         """Append one record atomically. Returns its ``record_hash``.
 
         Refuses unless the record extends the current tip and matches its event.
@@ -109,6 +114,11 @@ class RecordStore:
                     "INSERT INTO records (seq, record_hash, record, event) VALUES (?, ?, ?, ?)",
                     (record.seq, record_hash, record_bytes, event_bytes),
                 )
+                if attachment is not None:
+                    self._db.execute(
+                        "INSERT OR IGNORE INTO attachments (digest, body) VALUES (?, ?)",
+                        (sha256_hex(attachment), attachment),
+                    )
                 self._db.execute("COMMIT")
             except BaseException:
                 self._db.execute("ROLLBACK")
@@ -128,6 +138,16 @@ class RecordStore:
             "SELECT seq, record_hash, record, event FROM records ORDER BY seq DESC LIMIT 1"
         ).fetchone()
         return None if row is None else self._row(row)
+
+    def get_attachment(self, digest: str) -> bytes | None:
+        """A signed document stored beside the chain (an approval), by SHA-256."""
+        try:
+            row = self._db.execute(
+                "SELECT body FROM attachments WHERE digest = ?", (digest,)
+            ).fetchone()
+        except sqlite3.Error:
+            return None
+        return None if row is None else bytes(row[0])
 
     def get(self, seq: int) -> StoredRecord | None:
         """The row with this ``seq``, or ``None``."""

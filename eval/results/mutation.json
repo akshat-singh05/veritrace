@@ -1,0 +1,146 @@
+{
+  "seeds": [
+    101,
+    102,
+    103,
+    104,
+    105
+  ],
+  "mutants_per_category_per_seed": 40,
+  "workload_calls": 50,
+  "anchor_batch": 8,
+  "honest_logs_checked": 10,
+  "honest_logs_flagged": 0,
+  "categories": [
+    {
+      "name": "edit a record byte",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 165,
+      "verify-anchors": 200
+    },
+    {
+      "name": "edit an event byte",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 133,
+      "verify-anchors": 0
+    },
+    {
+      "name": "edit a receipt byte",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 0,
+      "match-receipts": 200,
+      "verify-anchors": 0
+    },
+    {
+      "name": "delete a record (not the last)",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 142,
+      "verify-anchors": 200
+    },
+    {
+      "name": "reorder two records",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 177,
+      "verify-anchors": 200
+    },
+    {
+      "name": "insert a record signed by the agent",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 200,
+      "verify-anchors": 0
+    },
+    {
+      "name": "enforcer signs a wrong verdict",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 200,
+      "verify-anchors": 0
+    },
+    {
+      "name": "enforcer invents an approval",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 0,
+      "verify-anchors": 0
+    },
+    {
+      "name": "drop a record, keep its receipt",
+      "claimed_detectable": true,
+      "anchored": false,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 200,
+      "match-receipts": 200,
+      "verify-anchors": 0
+    },
+    {
+      "name": "truncate the tail (anchored)",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 0,
+      "match-receipts": 184,
+      "verify-anchors": 200
+    },
+    {
+      "name": "run a tool with no record",
+      "claimed_detectable": true,
+      "anchored": true,
+      "mutants": 200,
+      "any": 200,
+      "verify-all": 0,
+      "match-receipts": 200,
+      "verify-anchors": 0
+    },
+    {
+      "name": "truncate unexecuted tail, no anchor",
+      "claimed_detectable": false,
+      "anchored": false,
+      "mutants": 200,
+      "any": 0,
+      "verify-all": 0,
+      "match-receipts": 0,
+      "verify-anchors": 0
+    },
+    {
+      "name": "call the tool around the adapter",
+      "claimed_detectable": false,
+      "anchored": true,
+      "mutants": 200,
+      "any": 0,
+      "verify-all": 0,
+      "match-receipts": 0,
+      "verify-anchors": 0
+    }
+  ]
+}

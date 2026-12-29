@@ -11,14 +11,19 @@ See [CLAUDE.md](CLAUDE.md) for the full brief and phase plan, and [docs/threat-m
 
 ## Status
 
-Phase 1 done: policy language, compiler and deterministic temporal monitor with bounded, canonically
-serializable state (`veritrace/policy/`, 12 example policies in `policies/`, docs in
-[docs/policy-language.md](docs/policy-language.md)). Phase 2 (signed records and PKI) is next.
+Phases 1 to 7 are built: temporal monitor, signed state-committed records, MCP proxy, execution
+tokens and receipts, signed approvals, independent auditor and Merkle anchoring. Phase 8 is
+partly done: [docs/evaluation.md](docs/evaluation.md) has everything that needs no API key.
+AgentDojo, the dashboard (Phase 9) and the patent pack (Phase 10) are not done.
 
 Try it:
 
 ```powershell
-python -m veritrace.policy check policies/email/no_exfiltration.policy
+python eval/pipeline_demo.py
+```
+
+```powershell
+python eval/run_all.py --quick
 ```
 
 ## Develop

@@ -24,6 +24,7 @@ is left unchanged (``REASON_STATE_BOUND``). Malformed events never reach the mon
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -60,6 +61,8 @@ REASON_RULE = "rule"
 REASON_DEFAULT = "default"
 REASON_APPROVAL = "approval_event"
 REASON_STATE_BOUND = "state_bound"
+REASON_APPROVED = "approved"
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 STATE_FORMAT_VERSION = 1
 
 SlotValue = Rel | int
@@ -79,13 +82,18 @@ class MonitorState:
     """The monitor's entire memory: one slot per temporal operator (a set or a counter)."""
 
     slots: tuple[SlotValue, ...]
+    #: Digests of calls a human has approved and that have not run yet (sorted, single-use).
+    grants: tuple[str, ...] = ()
 
     def canonical(self) -> dict[str, Any]:
         """Canonical JSON structure; its JCS bytes are ``serialized_prev_state`` in a record."""
         nodes: list[dict[str, Any]] = [
             s.canonical() if isinstance(s, Rel) else {"n": s} for s in self.slots
         ]
-        return {"v": STATE_FORMAT_VERSION, "nodes": nodes}
+        out: dict[str, Any] = {"v": STATE_FORMAT_VERSION, "nodes": nodes}
+        if self.grants:
+            out["grants"] = list(self.grants)
+        return out
 
     def serialize(self) -> bytes:
         """Canonical bytes of the state."""
@@ -322,7 +330,14 @@ class Monitor:
                     raise StateBoundExceeded
         except StateBoundExceeded:
             return StepResult(Decision(Verdict.DENY, (), REASON_STATE_BOUND), state)
-        next_state = MonitorState(tuple(new))
+        grants = state.grants
+        if event.kind == KIND_APPROVAL:
+            call = event.get("call")
+            if isinstance(call, str) and _DIGEST.fullmatch(call):
+                grants = tuple(sorted({*grants, call}))
+                if len(grants) > policy.limit:
+                    return StepResult(Decision(Verdict.DENY, (), REASON_STATE_BOUND), state)
+        next_state = MonitorState(tuple(new), grants)
         if event.kind == KIND_APPROVAL:
             # Approvals are inputs that advance state; they are never themselves refused here.
             return StepResult(Decision(Verdict.ALLOW, (), REASON_APPROVAL), next_state)
@@ -334,9 +349,18 @@ class Monitor:
                 fired.append(rule.id)
                 verdicts.add(rule.verdict)
         winner = strongest(verdicts)
+        reason = REASON_RULE
         if winner is None:
-            return StepResult(Decision(policy.default, (), REASON_DEFAULT), next_state)
-        return StepResult(Decision(winner, tuple(fired), REASON_RULE), next_state)
+            winner, reason = policy.default, REASON_DEFAULT
+        if winner is Verdict.ESCALATE and grants and event.digest() in grants:
+            # A human approved exactly this call: allow it once and use the grant up.
+            # DENY is never overridden by a grant.
+            left = tuple(g for g in grants if g != event.digest())
+            return StepResult(
+                Decision(Verdict.ALLOW, tuple(fired), REASON_APPROVED),
+                MonitorState(tuple(new), left),
+            )
+        return StepResult(Decision(winner, tuple(fired), reason), next_state)
 
     def state_from_canonical(self, data: Mapping[str, Any]) -> MonitorState:
         """Rebuild and validate a state from its canonical form (used by the auditor).
@@ -345,7 +369,7 @@ class Monitor:
         this policy: wrong version, wrong slot count or type, unsorted or duplicate values,
         oversized sets, out-of-range counters. A tampered state therefore cannot be loaded.
         """
-        if data.get("v") != STATE_FORMAT_VERSION or set(data) != {"v", "nodes"}:
+        if data.get("v") != STATE_FORMAT_VERSION or set(data) - {"grants"} != {"v", "nodes"}:
             raise StateError("unsupported state format")
         nodes = data["nodes"]
         kinds = self.policy.kinds
@@ -354,7 +378,15 @@ class Monitor:
         slots: list[SlotValue] = []
         for raw, kind in zip(nodes, kinds, strict=True):
             slots.append(self._load_slot(raw, kind))
-        state = MonitorState(tuple(slots))
+        grants = data.get("grants", [])
+        if (
+            not isinstance(grants, list)
+            or len(grants) > self.policy.limit
+            or not all(isinstance(g, str) and _DIGEST.fullmatch(g) for g in grants)
+            or grants != sorted(set(grants))
+        ):
+            raise StateError("malformed grants")
+        state = MonitorState(tuple(slots), tuple(grants))
         if state.canonical() != dict(data):
             raise StateError("state is not in canonical form")
         return state

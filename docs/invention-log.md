@@ -173,3 +173,50 @@ Dated record of design decisions: the problem each solves, alternatives consider
 **Alternatives.** Catch only expected errors (an unexpected one would still be caught by the interceptor, but the recorder's contract would be weaker).
 
 **Resolution (user, 2026-12-21).** The user approved adding `langchain-core` as a **dev/test-only** dependency, on the same footing as `hypothesis` (D-005): MPL-2.0 transitive packages (`certifi`, `meteorjson`), never shipped, never a runtime dependency. CI now runs the LangChain hook test. It stays out of the runtime dependencies and the `proxy` extra.
+
+## D-030 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The token binds the digest of the **raw** arguments (JSON types kept), while the record binds the mapped event. The receipt carries both the raw digest and an event digest the adapter recomputes itself.
+**Problem.** The mapping of D-025 is many-to-one, so a token bound only to the mapped event would allow swapping `true` for `"true"`. The auditor has the record's event digest but never the raw arguments.
+**Alternatives.** Bind only the event digest (weaker); store raw arguments in the record (changes the record schema, leaks more into the log).
+
+## D-031 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The token names one adapter (`audience`), lives 30 s (adapter cap 5 min), and is claimed durably, unique per nonce **and** per record, before the tool runs.
+**Problem.** A nonce alone lets a buggy or hostile enforcer issue two tokens for one record; claiming after execution allows double execution on a crash; without an audience a token works at every adapter.
+**Alternatives.** In-memory replay cache (forgets on restart); claim after execution (at-least-once).
+**Consequence.** At-most-once execution; a crash leaves an ALLOW record without a receipt, which receipt matching reports.
+
+## D-032 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Claims and receipts live in the adapter's own database, not in the enforcer's record store; token and receipt formats live in `record/` so the auditor can read them without importing enforcement code.
+**Problem.** Receipt matching is only evidence if the two sides keep separate logs.
+**Alternatives.** One shared database (one party could rewrite both).
+
+## D-033 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** A call approval adds the approved call's event digest to a `grants` set in the monitor state; the next matching call that would be ESCALATE is allowed and the grant is removed. DENY is never overridden.
+**Problem.** A temporal condition such as `ONCE(approval(action="x"))` stays true for ever and covers every call of that action. The acceptance requirement is that an approval unlocks only its action.
+**Alternatives.** Policy conditions only (authors must get single use right by hand); a flag outside the monitor state (not committed in the record, so not auditable).
+**Consequence.** Which approval unlocked which action is visible from the state commitments. This is a candidate dependent claim.
+
+## D-034 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The approval is a separately signed document (approver key), stored beside the chain; the monitor event is derived from it by a fixed function and carries its digest. The auditor verifies the signature and re-derives the event.
+**Problem.** With only the enforcer's record signature, a compromised enforcer could write approval events itself.
+**Alternatives.** Trust the enforcer for approvals; put the whole signed approval in the event arguments (does not fit the scalar alphabet).
+**Consequence.** Unsigned approval events, which Phase 1-3 tests used, are now audit findings. Standing approvals must be signed too.
+
+## D-035 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The agent retries the call after approval; the gateway records pending approvals before deciding the next call. The queue marks an approval applied before recording it.
+**Alternatives.** Block the MCP call until a human answers (timeouts); execute the stored call automatically (runs an action the agent may no longer want).
+
+## D-036 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** `match-receipts` compares the adapter's separate receipt log with the record log by record hash, and reports orphan receipts, missing receipts, duplicates, execution without ALLOW, mismatches and bad signatures.
+**Problem.** A chain alone cannot show that a tool ran without a record, or that an allowed call was hidden or never executed.
+**Consequence.** It depends on an honest adapter; a call made around the adapter leaves no trace (reported as a limit in the evaluation).
+
+## D-037 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Anchors are signed, chained entries in a JSONL file, each with an RFC 6962 style Merkle root over a batch of record hashes; anchoring is run on demand.
+**Alternatives.** Anchor every record (cost); public testnet now (would disclose before filing); automatic anchoring inside the gateway (couples the enforcer to the anchor; can be added).
+**Consequence.** Records after the last anchor are not protected against truncation. Merkle anchoring is prior art: dependent claim only.
+
+## D-038 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** Evaluation method: stateless baselines run on the same engine in a strict and a permissive form; temporal ground truth comes from separate Python oracles; attacks the design cannot detect are run and reported beside those it can.
+**Problem.** A single weak baseline, or a mutation list containing only detectable attacks, would overstate the technical effect in the specification.
+**Consequence.** The strict baseline misses no violation, so the honest claim against it is about legitimate calls wrongly blocked, not about violations caught.

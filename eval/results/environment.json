@@ -1,0 +1,15 @@
+{
+  "os": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+  "logical_cpus": 8,
+  "ram_gib": 7.8,
+  "python": "3.12.10",
+  "packages": {
+    "cryptography": "51.0.1",
+    "pydantic": "2.14.4",
+    "rfc8785": "0.1.4",
+    "mcp": "2.4.0"
+  },
+  "git_commit": "d5e05f8",
+  "uncommitted_changes": true
+}

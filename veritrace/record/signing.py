@@ -46,3 +46,20 @@ def signature_is_valid(record: Record, public_key: Ed25519PublicKey) -> bool:
     except (InvalidSignature, ValueError):
         return False
     return True
+
+
+def sign_message(domain: bytes, unsigned: Mapping[str, Any], signer: Identity) -> str:
+    """Ed25519 signature (hex) over ``domain || JCS(unsigned)``; used by tokens and receipts."""
+    return signer.sign(domain + canonical_json(dict(unsigned))).hex()
+
+
+def message_is_valid(
+    domain: bytes, signed: Mapping[str, Any], public_key: Ed25519PublicKey
+) -> bool:
+    """Check a ``sign_message`` signature carried in ``signed["signature"]``."""
+    body = {k: v for k, v in signed.items() if k != "signature"}
+    try:
+        public_key.verify(bytes.fromhex(str(signed["signature"])), domain + canonical_json(body))
+    except (InvalidSignature, ValueError, KeyError):
+        return False
+    return True

@@ -48,6 +48,26 @@ function; the verifier never imports the recorder.
 append, and only then (on ALLOW) the call to the real tool. Any failure blocks the call. Details,
 failure table and limits: [gateway.md](gateway.md). Demo: `python eval/phase3_demo.py`.
 
+### Phase 4: execution-bound tokens, tool adapter, receipts (element 3)
+
+A stored ALLOW yields a signed single-use token; the tool adapter runs the call only on a valid
+token and signs a receipt. Protocol and refusal codes: [token-protocol.md](token-protocol.md).
+
+### Phase 5: escalation and signed approvals (element 4)
+
+ESCALATE parks a request; an approver signs it; the approval enters the monitor as a recorded
+event that grants exactly that call once. See [escalation.md](escalation.md).
+
+### Phase 6: independent auditor (element 5)
+
+`verify-all`, `verify-record`, `spot-check` and `match-receipts`, importing no enforcement code.
+See [auditor.md](auditor.md).
+
+### Phase 7: anchoring (element 5)
+
+Signed Merkle roots over batches of record hashes in a separate append-only log, with inclusion
+proofs. See [anchoring.md](anchoring.md).
+
 ## Planned (see CLAUDE.md for phases)
 
 Records and PKI (Phase 2), gateway and MCP proxy (3), tokens and tool adapter (4), escalation (5),

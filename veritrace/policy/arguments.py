@@ -29,7 +29,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from veritrace.canon import canonical_json, digest
+from veritrace.canon import canonical_json, digest, sha256_hex
 from veritrace.policy.events import MAX_INT, Scalar
 
 MAX_ARGS = 64
@@ -58,6 +58,18 @@ def _convert(name: str, value: Any) -> Scalar:
             return text
         return "sha256:" + digest(value)
     raise ArgumentError(f"argument {name!r}: unsupported type {type(value).__name__}")
+
+
+def raw_arguments_digest(raw: Mapping[str, Any] | None) -> str:
+    """SHA-256 of the RFC 8785 form of the *raw* arguments: what an execution token binds to.
+
+    Unlike the monitor's mapping this keeps JSON types apart (``true`` and ``"true"`` differ).
+    Raises ``ArgumentError`` for anything JCS cannot represent exactly (NaN, huge integers).
+    """
+    try:
+        return sha256_hex(canonical_json(dict(raw or {})))
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ArgumentError(f"arguments cannot be canonicalised: {exc}") from exc
 
 
 def normalize_arguments(raw: Mapping[str, Any] | None) -> dict[str, Scalar]:

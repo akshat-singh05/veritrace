@@ -28,9 +28,11 @@ verdict or a wrong next state is caught even though its signature is genuine.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import ValidationError
 
 from veritrace.canon import canonical_json, sha256_hex
@@ -44,9 +46,12 @@ from veritrace.pki.identity import (
 from veritrace.pki.trust import TrustStore
 from veritrace.policy import Event, Monitor, Policy
 from veritrace.policy.events import KIND_APPROVAL
+from veritrace.record.approval import Approval, approval_event, approval_signature_is_valid
 from veritrace.record.schema import GENESIS_HASH, Record
 from veritrace.record.signing import signature_is_valid
 from veritrace.record.store import RecordStore, StoredRecord
+
+Attachments = Callable[[str], bytes | None]
 
 
 @dataclass(frozen=True)
@@ -74,6 +79,10 @@ class Report:
         return {f.code for f in self.findings}
 
 
+#: Allowed difference between the approver's clock and the enforcer's.
+APPROVAL_SKEW_MS = 60_000
+
+
 def _parse_canonical(raw: bytes) -> Any:
     """Parse JSON and require the bytes to be exactly its RFC 8785 canonical form."""
     obj = json.loads(raw)
@@ -92,16 +101,24 @@ class Verifier:
 
     # ----------------------------------------------------------------------- one record
     def check_row(
-        self, row: StoredRecord, prev: StoredRecord | None, expected_seq: int
+        self,
+        row: StoredRecord,
+        prev: StoredRecord | None,
+        expected_seq: int,
+        attachments: Attachments | None = None,
     ) -> list[Finding]:
         """Verify one stored row given its predecessor row (``None`` means genesis)."""
         try:
-            return self._check_row(row, prev, expected_seq)
+            return self._check_row(row, prev, expected_seq, attachments)
         except Exception as exc:  # fail closed: anything unexpected is a finding, never a pass
             return [Finding(row.seq, "internal_error", f"{type(exc).__name__}: {exc}")]
 
     def _check_row(
-        self, row: StoredRecord, prev: StoredRecord | None, expected_seq: int
+        self,
+        row: StoredRecord,
+        prev: StoredRecord | None,
+        expected_seq: int,
+        attachments: Attachments | None,
     ) -> list[Finding]:
         out: list[Finding] = []
         seq = row.seq
@@ -152,9 +169,14 @@ class Verifier:
         # 6. originating principal
         role = ROLE_APPROVER if event is not None and event.kind == KIND_APPROVAL else ROLE_AGENT
         try:
-            self.trust.lookup(record.agent_cert_id, (role,), record.timestamp)
+            principal = self.trust.lookup(record.agent_cert_id, (role,), record.timestamp)
         except PkiError as exc:
             add("agent_cert", str(exc))
+        else:
+            if role == ROLE_APPROVER and event is not None:
+                problem = _approval_problem(record, event, cert_public_key(principal), attachments)
+                if problem:
+                    add("approval", problem)
         # 8. state commitment and link
         state = None
         try:
@@ -198,24 +220,85 @@ class Verifier:
         if row is None:
             return Report([Finding(seq, "missing", "no record with this seq")], 0)
         prev = store.get(seq - 1) if seq > 0 else None
-        return Report(self.check_row(row, prev, seq), 1)
+        return Report(self.check_row(row, prev, seq, store.get_attachment), 1)
 
     def verify_all(self, store: RecordStore) -> Report:
         """Check every row in order, including that no seq is skipped."""
         report = Report()
         prev: StoredRecord | None = None
         expected = 0
+        seen = _Seen()
         for row in store.iter_rows():
             if row.seq != expected:
                 report.findings.append(
                     Finding(row.seq, "seq_gap", f"expected seq {expected}, found {row.seq}")
                 )
                 expected = row.seq  # resynchronise so later rows are still checked
-            report.findings.extend(self.check_row(row, prev, expected))
+            report.findings.extend(self.check_row(row, prev, expected, store.get_attachment))
+            report.findings.extend(_approval_history(row, seen))
             report.records_checked += 1
             prev = row
             expected += 1
         return report
+
+
+def _approval_problem(
+    record: Record,
+    event: Event,
+    key: Ed25519PublicKey,
+    attachments: Attachments | None,
+) -> str | None:
+    """Why this approval record is not backed by the approver's own signature, if it is not."""
+    digest = event.get("approval")
+    if attachments is None or not isinstance(digest, str):
+        return "approval record has no signed approval"
+    body = attachments(digest)
+    if body is None or sha256_hex(body) != digest:
+        return "signed approval is missing or altered"
+    try:
+        approval = Approval.model_validate(_parse_canonical(body))
+    except (ValueError, ValidationError):
+        return "signed approval is malformed"
+    if approval.approver_cert_id != record.agent_cert_id:
+        return "approval was signed for a different approver"
+    if not approval_signature_is_valid(approval, key):
+        return "approver's signature does not verify"
+    if approval_event(approval).digest() != event.digest():
+        return "recorded event differs from what the approver signed"
+    early = record.timestamp < approval.issued_at - APPROVAL_SKEW_MS
+    if early or record.timestamp > approval.expires_at + APPROVAL_SKEW_MS:
+        return "approval was not valid when it was recorded"
+    return None
+
+
+@dataclass
+class _Seen:
+    """What the whole-chain pass remembers to check approvals against earlier records."""
+
+    escalated: dict[str, str] = field(default_factory=dict)  # record_hash -> event_digest
+    approvals: set[str] = field(default_factory=set)
+
+
+def _approval_history(row: StoredRecord, seen: _Seen) -> list[Finding]:
+    """A call approval must answer an earlier ESCALATE of that call, and be used only once."""
+    record = _loose_json(row.record_bytes)
+    event = _loose_json(row.event_bytes)
+    if record is None or event is None:
+        return []  # already reported as malformed
+    out: list[Finding] = []
+    args = event.get("args")
+    if event.get("kind") == KIND_APPROVAL and isinstance(args, dict):
+        digest = str(args.get("approval"))
+        if digest in seen.approvals:
+            out.append(Finding(row.seq, "approval_reuse", "the same approval was recorded twice"))
+        seen.approvals.add(digest)
+        if "request" in args and seen.escalated.get(str(args["request"])) != args.get("call"):
+            out.append(
+                Finding(row.seq, "approval_request", "no earlier ESCALATE record for this call")
+            )
+    elif record.get("verdict") == "ESCALATE":
+        seen.escalated[sha256_hex(row.record_bytes)] = str(record.get("event_digest"))
+    return out
 
 
 def _loose_json(raw: bytes) -> dict[str, Any] | None:

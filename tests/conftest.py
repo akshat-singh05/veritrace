@@ -14,6 +14,7 @@ import pytest
 from veritrace.pki import Identity, LocalCA, TrustStore
 from veritrace.policy import Event, Policy, load_policy_file
 from veritrace.record import RecordStore
+from veritrace.record.approval import approval_event, sign_approval
 from veritrace.record.recorder import Recorded, Recorder
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,6 +66,31 @@ def make_clock(step_ms: int = 10) -> Callable[[], int]:
     return lambda: base + next(counter) * step_ms
 
 
+#: event digest -> signed approval body, so chain builders can store it beside the record.
+ATTACHMENTS: dict[str, bytes] = {}
+
+
+def standing_approval(world: World, action: str = "send_email") -> Event:
+    """A signed standing approval as a monitor event."""
+    now = int(time.time() * 1000)
+    approval = sign_approval(
+        {
+            "action": action,
+            "args": {},
+            "request": None,
+            "call": None,
+            "approver_cert_id": world.approver.cert_id,
+            "issued_at": now - 1_000,
+            "expires_at": now + 600_000,
+            "nonce": "ab" * 16,
+        },
+        world.approver,
+    )
+    event = approval_event(approval)
+    ATTACHMENTS[event.digest()] = approval.canonical_bytes()
+    return event
+
+
 def scripted_events(world: World) -> list[tuple[Event, str]]:
     """A short email scenario with a mix of ALLOW and DENY, an approval, and two principals."""
     agent, approver = world.agent.cert_id, world.approver.cert_id
@@ -72,7 +98,7 @@ def scripted_events(world: World) -> list[tuple[Event, str]]:
         (Event.tool_call("read_file", {"path": "customers/a.csv"}), agent),
         (Event.tool_call("send_email", {"to": "x@evil.test"}), agent),  # DENY
         (Event.tool_call("send_email", {"to": "bob@corp.example"}), agent),  # ALLOW
-        (Event.approval({"action": "send_email"}), approver),
+        (standing_approval(world), approver),
         (Event.tool_call("send_email", {"to": "x@evil.test"}), agent),  # ALLOW after approval
     ]
 
@@ -92,7 +118,9 @@ def build_chain(
         recorder = Recorder(store, policy, world.enforcer, clock=make_clock())
         for i in range(count):
             event, principal = base[i % len(base)]
-            results.append(recorder.record(event, principal))
+            results.append(
+                recorder.record(event, principal, attachment=ATTACHMENTS.get(event.digest()))
+            )
     return results
 
 

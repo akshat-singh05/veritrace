@@ -89,6 +89,7 @@ class Policy:
         """
         per_value = 6 * MAX_BOUND_LEN + 3
         total = len('{"nodes":[],"v":1}')
+        total += len('"grants":[],') + self.limit * 67  # outstanding single-use approvals
         for i, kind in enumerate(self.kinds):
             total += (1 if i else 0) + (
                 len('{"cof":false,"vals":[]}') + self.limit * per_value

@@ -22,9 +22,12 @@ import anyio
 from mcp import Client, StdioServerParameters
 from mcp.server.stdio import stdio_server
 
-from veritrace.gateway.interceptor import Interceptor
+from veritrace.escalation.queue import ApprovalQueue
+from veritrace.gateway.interceptor import Escalations, Interceptor
 from veritrace.gateway.mcp_proxy import build_proxy
-from veritrace.pki.identity import ROLE_AGENT, ROLE_ENFORCER, cert_id
+from veritrace.gateway.tokens import TokenIssuer
+from veritrace.pki import TrustStore
+from veritrace.pki.identity import ROLE_AGENT, ROLE_ENFORCER, ROLE_TOOL, cert_id
 from veritrace.pki.keys import load_certificate, load_named_identity
 from veritrace.policy import load_policy_file
 from veritrace.record import RecordStore
@@ -44,7 +47,18 @@ async def serve(args: argparse.Namespace) -> None:
         command=args.upstream[0], args=list(args.upstream[1:]), env=forwarded or None
     )
     with RecordStore(Path(args.db)) as store:
-        interceptor = Interceptor(Recorder(store, policy, enforcer), cert_id(agent_cert))
+        issuer = None
+        if args.adapter:
+            adapter_cert = load_certificate(
+                keys / "identities" / f"{ROLE_TOOL}-{args.adapter}.cert.pem"
+            )
+            issuer = TokenIssuer(enforcer, cert_id(adapter_cert))
+        desk = None
+        if args.approvals:
+            desk = Escalations(ApprovalQueue(Path(args.approvals)), TrustStore.from_keys_dir(keys))
+        interceptor = Interceptor(
+            Recorder(store, policy, enforcer), cert_id(agent_cert), issuer, desk
+        )
         async with Client(upstream) as upstream_client:
             server = build_proxy(upstream_client, interceptor)
             async with stdio_server() as (read, write):
@@ -60,6 +74,10 @@ def main(argv: list[str] | None = None) -> int:
     proxy.add_argument("--agent", required=True, help="agent identity name, e.g. agent-1")
     proxy.add_argument("--policy", required=True, help="policy file")
     proxy.add_argument("--db", required=True, help="record store (SQLite) path")
+    proxy.add_argument(
+        "--adapter", help="tool identity to issue execution tokens for, e.g. adapter-1"
+    )
+    proxy.add_argument("--approvals", help="approval queue database for ESCALATE verdicts")
     proxy.add_argument(
         "--env",
         action="append",

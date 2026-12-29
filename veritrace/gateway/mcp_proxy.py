@@ -27,6 +27,7 @@ from veritrace.gateway.interceptor import Interceptor, Outcome
 log = logging.getLogger("veritrace.gateway")
 
 META_KEY = "veritrace"
+TOKEN_META = "veritrace/token"
 
 
 def _meta(outcome: Outcome) -> dict[str, Any]:
@@ -66,7 +67,9 @@ def build_proxy(
         if not outcome.allowed:
             return _error_result(outcome.message(), outcome)
         try:
-            result = await upstream.call_tool(params.name, params.arguments)
+            # The agent's own _meta is never forwarded: only the gateway's token is sent.
+            meta: Any = {TOKEN_META: outcome.token} if outcome.token else None
+            result = await upstream.call_tool(params.name, params.arguments, meta=meta)
         except Exception as exc:  # the decision stands (and is recorded); the tool itself failed
             log.error("upstream tool %r failed after an ALLOW: %s", params.name, exc)
             return _error_result("VeriTrace: the tool failed after being allowed", outcome)

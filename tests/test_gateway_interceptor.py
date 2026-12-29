@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from veritrace.auditor import Verifier
-from veritrace.gateway.arguments import MAX_ARGS, ArgumentError, normalize_arguments
 from veritrace.gateway.interceptor import Interceptor, Outcome, ToolBlocked
 from veritrace.policy import Policy, Verdict, load_policy, load_policy_file
+from veritrace.policy.arguments import MAX_ARGS, ArgumentError, normalize_arguments
 from veritrace.record import RecordStore
 from veritrace.record.recorder import Recorder
 

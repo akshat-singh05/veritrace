@@ -37,6 +37,12 @@ def keys(c, force=False):
     c.run("python -m veritrace.pki init-demo" + (" --force" if force else ""), pty=False)
 
 
+@task
+def evaluate(c, quick=False):
+    """Regenerate docs/evaluation.md (tens of minutes; --quick for a smoke test)."""
+    c.run("python eval/run_all.py" + (" --quick" if quick else ""), pty=False)
+
+
 @task(pre=[lint, typecheck, test])
 def check(c: Context) -> None:
     """Everything CI runs, in the same order (minus the format check)."""
