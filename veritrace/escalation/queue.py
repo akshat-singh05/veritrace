@@ -109,7 +109,20 @@ class ApprovalQueue:
             ).fetchall()
         except sqlite3.Error as exc:
             raise QueueError(f"approval queue read failed: {exc}") from exc
-        return [Request(*r[:4], json.loads(r[4]), *r[5:]) for r in rows]
+        return [
+            Request(
+                id=r[0],
+                record_hash=r[1],
+                agent_cert_id=r[2],
+                tool=r[3],
+                args=json.loads(r[4]),
+                call=r[5],
+                created_at=r[6],
+                status=r[7],
+                approval=r[8],
+            )
+            for r in rows
+        ]
 
     def close(self) -> None:
         self._db.close()
