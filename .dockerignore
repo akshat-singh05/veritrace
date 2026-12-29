@@ -1,0 +1,6 @@
+# Only what the image needs: no keys, logs or git history.
+*
+!pyproject.toml
+!README.md
+!veritrace/**
+**/__pycache__

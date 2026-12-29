@@ -14,9 +14,15 @@ See [CLAUDE.md](CLAUDE.md) for the full brief and phase plan, and [docs/threat-m
 Phases 1 to 7 are built: temporal monitor, signed state-committed records, MCP proxy, execution
 tokens and receipts, signed approvals, independent auditor and Merkle anchoring. Phase 8 is
 partly done: [docs/evaluation.md](docs/evaluation.md) has everything that needs no API key.
-AgentDojo, the dashboard (Phase 9) and the patent pack (Phase 10) are not done.
+The dashboard (Phase 9, [docs/dashboard.md](docs/dashboard.md)) is built. AgentDojo is not done.
 
-Try it:
+Try it (dashboard in Docker):
+
+```powershell
+docker compose up --build
+```
+
+or in the terminal:
 
 ```powershell
 python eval/pipeline_demo.py

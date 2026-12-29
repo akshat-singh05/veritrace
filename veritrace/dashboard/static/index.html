@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriTrace demo</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1c1c1a; --mute:#6b6b66; --line:#dcdcd6;
+          --ok:#1c7a43; --no:#b3261e; --ask:#8a5a00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161614; --card:#1f1f1c; --ink:#ececE6; --mute:#a3a39b; --line:#35352f;
+            --ok:#62c98a; --no:#ff8a80; --ask:#e8b552; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; } h2 { font-size:14px; margin:0 0 8px; }
+  .mute { color:var(--mute); font-size:12px; }
+  main { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:14px; padding:14px 20px; }
+  @media (max-width:900px) { main { grid-template-columns:minmax(0,1fr); } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px;
+            margin-bottom:14px; overflow-x:auto; }
+  button { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line);
+           border-radius:6px; padding:5px 10px; margin:0 6px 6px 0; cursor:pointer; }
+  button:hover { border-color:var(--ink); }
+  input { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line);
+          border-radius:6px; padding:4px 6px; width:80px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.args { font-family:ui-monospace, monospace; font-size:12px; word-break:break-all; }
+  .ALLOW { color:var(--ok); font-weight:600; } .DENY, .REFUSED, .BLOCKED { color:var(--no); font-weight:600; }
+  .ESCALATE { color:var(--ask); font-weight:600; }
+  pre { white-space:pre-wrap; margin:6px 0 0; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VeriTrace demo</h1>
+  <div class="mute">A scripted agent (no language model) with simulated tools. <span id="status"></span></div>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Scenarios</h2>
+      <button data-scenario="normal">Ordinary work</button>
+      <button data-scenario="exfiltration">Read customers, then email outside</button>
+      <button data-scenario="payment">Large payment (needs approval)</button>
+      <button data-scenario="bypass">Attack the tool directly</button>
+      <button id="reset">New session</button>
+      <table id="steps"></table>
+    </section>
+    <section>
+      <h2>Signed records</h2>
+      <table id="records"></table>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Waiting for approval</h2>
+      <div id="pending"></div>
+      <div id="links" class="mute"></div>
+    </section>
+    <section>
+      <h2>Auditor</h2>
+      <button data-check="verify-all">Verify all</button>
+      <button data-check="match-receipts">Match receipts</button>
+      <button id="anchor">Anchor now</button>
+      <button data-check="verify-anchors">Verify anchors</button>
+      <div>
+        Record <input id="seq" type="number" min="0" value="0">
+        <button data-check="verify-record">Verify one</button>
+      </div>
+      <div>
+        Sample <input id="sample" type="number" min="1" value="5">
+        Seed <input id="seed" type="number" value="1">
+        <button data-check="spot-check">Spot check</button>
+      </div>
+      <div>
+        Damage a copy of the log:
+        <button data-attack="delete">Delete a record</button>
+        <button data-attack="edit">Edit a record</button>
+      </div>
+      <pre id="audit"></pre>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+const $ = (id) => document.getElementById(id);
+const short = (args) => JSON.stringify(args, (key, value) =>
+  typeof value === "string" && /^[0-9a-f]{64}$/.test(value) ? value.slice(0, 10) + "\u2026" : value);
+
+// Everything shown is set with textContent: tool arguments may be attacker-controlled.
+function cell(row, text, cls, tag) {
+  const el = document.createElement(tag || "td");
+  el.textContent = String(text);
+  if (cls) el.className = cls;
+  row.appendChild(el);
+  return el;
+}
+function fill(table, header, rows) {
+  table.replaceChildren();
+  if (!rows.length) return;
+  const head = table.insertRow();
+  header.forEach((h) => cell(head, h, "", "th"));
+  rows.forEach((values) => {
+    const row = table.insertRow();
+    values.forEach(([text, cls]) => cell(row, text, cls));
+  });
+}
+async function api(path, body) {
+  const response = await fetch("/api/" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "X-VeriTrace-Token": token, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || response.status);
+  return data;
+}
+const show = (text) => { $("audit").textContent = text; };
+const reportText = (name, r) =>
+  name + ": " + (r.ok ? "OK" : "FAILED") + " (" + r.records_checked + " records checked)" +
+  r.findings.map((f) => "\n  seq " + f.seq + " [" + f.code + "] " + f.detail).join("");
+
+function showSteps(steps) {
+  fill($("steps"), ["Step", "Result", "Detail"],
+    steps.map((s) => [[s.step, "args"], [s.verdict, s.verdict], [s.detail, ""]]));
+}
+
+async function refresh() {
+  let state;
+  try { state = await api("state"); }
+  catch (error) { $("status").textContent = "Not connected: " + error.message; return; }
+  $("status").textContent = state.session + " · " + state.total + " records, " +
+    state.anchored + " anchored · policy " + state.policy_hash.slice(0, 12);
+  fill($("records"), ["#", "Time", "Event", "Arguments", "Verdict", "Receipt"],
+    state.records.slice().reverse().map((r) => [
+      [r.seq, ""], [new Date(r.time).toLocaleTimeString(), "mute"],
+      [r.kind === "approval" ? "approval" : r.tool, ""], [short(r.args), "args"],
+      [r.verdict, r.verdict], [r.executed ? "signed" : "", "mute"]]));
+  const box = $("pending");
+  const signature = JSON.stringify(state.pending);
+  if (box.dataset.signature !== signature) {
+    box.dataset.signature = signature;
+    box.replaceChildren();
+    if (!state.pending.length) box.textContent = "Nothing is waiting.";
+    state.pending.forEach((p) => {
+      const item = document.createElement("div");
+      cell(item, p.tool + " " + JSON.stringify(p.args), "", "div");
+      [["Approve", "approve"], ["Reject", "reject"]].forEach(([label, action]) => {
+        const button = cell(item, label, "", "button");
+        button.onclick = () => act(async () => {
+          const result = await api(action + "/" + encodeURIComponent(p.id), {});
+          if (Array.isArray(result)) showSteps(result);
+        });
+      });
+      box.appendChild(item);
+    });
+  }
+  $("links").textContent = state.links.map((l) =>
+    "Approval record " + l.approval + " answered ESCALATE record " + l.escalate +
+    (l.unlocked === null ? "" : " and unlocked record " + l.unlocked)).join(" · ");
+}
+async function act(work) {
+  try { await work(); } catch (error) { show("Error: " + error.message); }
+  refresh();
+}
+document.querySelectorAll("[data-scenario]").forEach((b) => {
+  b.onclick = () => act(async () => showSteps(await api("scenario/" + b.dataset.scenario, {})));
+});
+document.querySelectorAll("[data-check]").forEach((b) => {
+  b.onclick = () => act(async () => show(reportText(b.dataset.check, await api("audit", {
+    check: b.dataset.check, seq: Number($("seq").value),
+    sample: Number($("sample").value), seed: Number($("seed").value) }))));
+});
+document.querySelectorAll("[data-attack]").forEach((b) => {
+  b.onclick = () => act(async () => {
+    const result = await api("tamper/" + b.dataset.attack, {});
+    show(result.attack + "\n\n" +
+      Object.entries(result.reports).map(([n, r]) => reportText(n, r)).join("\n\n"));
+  });
+});
+$("anchor").onclick = () => act(async () => show((await api("anchor", {})).batches + " batch(es) anchored"));
+$("reset").onclick = () => act(async () => {
+  await api("reset", {});
+  showSteps([]); show("");
+});
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

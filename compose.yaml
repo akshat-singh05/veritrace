@@ -1,0 +1,15 @@
+# One command:  docker compose up --build
+# Then open the address (with its token) that the service prints.
+services:
+  dashboard:
+    build: .
+    # Published on this computer only. Do not widen this: the page can sign approvals.
+    ports:
+      - "127.0.0.1:8700:8700"
+    volumes:
+      - veritrace-data:/data
+    environment:
+      VERITRACE_DASHBOARD_TOKEN: ${VERITRACE_DASHBOARD_TOKEN:-}
+      PYTHONUNBUFFERED: "1"
+volumes:
+  veritrace-data:

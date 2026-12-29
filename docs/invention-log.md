@@ -220,3 +220,9 @@ Dated record of design decisions: the problem each solves, alternatives consider
 **Decision.** Evaluation method: stateless baselines run on the same engine in a strict and a permissive form; temporal ground truth comes from separate Python oracles; attacks the design cannot detect are run and reported beside those it can.
 **Problem.** A single weak baseline, or a mutation list containing only detectable attacks, would overstate the technical effect in the specification.
 **Consequence.** The strict baseline misses no violation, so the honest claim against it is about legitimate calls wrongly blocked, not about violations caught.
+
+## D-039 · 2026-12-29 · Assistant-proposed, awaiting user review · Accepted
+**Decision.** The dashboard is a FastAPI service with one plain HTML page, driven by a scripted agent. All store access runs on one worker thread. Tampering is only ever applied to a copy of the log.
+**Problem.** A demo needs the approver's key in a web page's server, which must not be usable by other web pages or other machines.
+**Alternatives.** React front end (more to defend in a viva); no authentication on localhost (any web page could send requests to it).
+**Consequence.** A per-run token, a host-name check and a loopback-only port. No accounts or TLS: demo only.

@@ -68,6 +68,10 @@ See [auditor.md](auditor.md).
 Signed Merkle roots over batches of record hashes in a separate append-only log, with inclusion
 proofs. See [anchoring.md](anchoring.md).
 
+### Phase 9: dashboard and demo
+
+A FastAPI page over the real components with a scripted agent. See [dashboard.md](dashboard.md).
+
 ## Planned (see CLAUDE.md for phases)
 
 Records and PKI (Phase 2), gateway and MCP proxy (3), tokens and tool adapter (4), escalation (5),

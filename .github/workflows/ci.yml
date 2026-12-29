@@ -32,3 +32,23 @@ jobs:
         run: python -m mypy
       - name: Tests
         run: python -m pytest -q --cov --cov-report=term-missing
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      VERITRACE_DASHBOARD_TOKEN: ci-only-token
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the demo
+        run: docker compose up --build --detach
+      - name: Run a scenario and audit it
+        run: |
+          auth="X-VeriTrace-Token: $VERITRACE_DASHBOARD_TOKEN"
+          curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:8700/ > /dev/null
+          curl -fsS -X POST -H "$auth" http://127.0.0.1:8700/api/scenario/exfiltration
+          curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" \
+            -d '{"check": "verify-all"}' http://127.0.0.1:8700/api/audit | tee audit.json
+          grep -q '"ok":true' audit.json
+      - name: Logs
+        if: always()
+        run: docker compose logs
