@@ -40,3 +40,7 @@ desktop.ini
 # Generated eval output is committed deliberately under eval/results/ (see docs/evaluation.md);
 # scratch output goes here:
 eval/scratch/
+
+# Patent drafts stay on this machine: the repository is public.
+docs/patent/*
+!docs/patent/.gitkeep

@@ -5,7 +5,8 @@ You are the lead engineer on a semester capstone project (5 credits, VIT, B.Tech
 ## Current status (update at the end of every phase)
 
 - Phase 0 done (threat model awaits the user's review; defaults for its open questions in invention-log D-016). Phase 1 (policy DSL + monitor) built and pushed. Phase 2 (PKI, state-committed records, store, recorder, verifier) built and pushed. Phase 3 (interceptor, MCP proxy, framework hooks) built 2026-12-21. Always wait for the user's "go" after each phase.
-- 2026-12-29: the user asked to continue and clear the backlog, so Phases 4 to 7 (tokens/receipts, signed approvals, auditor, anchoring) and the key-free part of Phase 8 were built in one pass. Not done: AgentDojo (needs an API key), Phase 9, Phase 10.
+- 2026-12-29: the user asked to continue and clear the backlog, so Phases 4 to 7 (tokens/receipts, signed approvals, auditor, anchoring) and the key-free part of Phase 8 were built in one pass. Not done then: AgentDojo (needs an API key), Phase 9, Phase 10.
+- 2026-12-29: Phase 9 (dashboard, Docker Compose; `docs/dashboard.md`) built. Phase 10 drafts are in `docs/patent/`, which git ignores: keep them off the public repository. Still open: AgentDojo, delegation (not implemented), user review of the threat model and invention log.
 - Phase 4-8 docs: `docs/token-protocol.md`, `docs/escalation.md`, `docs/auditor.md`, `docs/anchoring.md`, `docs/evaluation.md` (regenerate with `python eval/run_all.py`).
 - Phase 3 docs: `docs/gateway.md`. Demo: `python eval/phase3_demo.py`. `langchain-core` is a user-approved dev-only dependency (D-027).
 - Phase 2 docs: `docs/record-format.md`. Demo: `python eval/phase2_demo.py`. Demo keys: `python -m invoke keys`.
